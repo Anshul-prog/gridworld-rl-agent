@@ -407,6 +407,19 @@ Confirmed empirically: two consecutive runs of `python -m training.train_ppo` wi
 
 ---
 
+### [POST-9-01] Visual artifacts: a rendered GIF comparison and a reward-vs-episode plot
+
+**Status:** Active  
+**Context:** `GridWorldEnv.metadata` declares exactly one render mode, `"ansi"` — `render()` returns a text grid. That is enough to debug an episode in a terminal, but it cannot be embedded in a README, and the numbers in the Results table say the agent succeeds without ever showing what succeeding looks like. Likewise, the training dynamics existed only inside TensorBoard event files, which `.gitignore` excludes, so nobody reading the repo could see the learning curve.  
+**Decision:** Two new CLI scripts that render from outside the environment rather than adding a render mode to it: `scripts/record_episode.py` (matplotlib → PIL → GIF, trained vs untrained on one shared seed) and `scripts/plot_training_curve.py` (TensorBoard `EventAccumulator` → PNG). Outputs are committed to `docs/media/` so the README renders on GitHub without anyone having to train first. `matplotlib` added to the `dev` extra.  
+**Alternatives Considered:** Adding an `"rgb_array"` render mode to `GridWorldEnv` — the Gymnasium-idiomatic choice, and the right one if the frames were needed during training (video wrappers, `RecordVideo`). Rejected here because it would put a matplotlib import and drawing code into the environment's hot path for a purely presentational need; the environment already exposes everything required (`info["hazards"]`, `info["agent_pos"]`) for an external renderer to reconstruct a frame. `imageio`/`ffmpeg` for encoding — an extra dependency when Pillow, already present transitively, writes animated GIFs; GIF also autoplays inline in GitHub markdown, which MP4 does not.  
+**Reasoning — why the untrained agent acts greedily rather than randomly:** The honest comparison holds everything constant except the weights. An untrained network under the ε=1.0 the config actually starts with would just be the Random baseline, which the Results table already covers, and the network would play no part in it. Acting greedily on random weights shows the real failure mode: `argmax` over arbitrary Q-values picks one direction, a blocked move leaves the observation unchanged, so the same direction is chosen forever and the agent never leaves the start cell (-220.0 over 200 steps). The GIF caps at 45 steps to stay short; the README states the full-episode figure.  
+**Reasoning — why the reward axis is clipped:** 7 of 3000 episodes bottom out near -220. Letting them set the y-scale compresses the entire learning curve into a flat line at the top of the plot. The axis is clipped to -55 (just below the Random baseline) and the plot annotates how many episodes fall below it and how bad the worst is, so the clipping is disclosed rather than hidden. An inset covers the first 250 episodes, where all the learning actually happens.  
+**Tradeoffs Accepted:** The committed PNG/GIF are build outputs under version control, and will drift from the code if someone retrains without regenerating them; both scripts are one command each, and the README names them. `plot_training_curve.py` depends on `logs/` existing locally, so it cannot run on a fresh clone until after training — it fails with an explicit "train first" message rather than a stack trace. Neither script is covered by tests (see **What to Watch**).  
+**What to Watch:** These two files add ~260 statements of 0%-covered code to a CI job that measures `--cov=.` against `--cov-fail-under=80`. That gate was already unreachable before this change (total coverage 27%), so they worsen a pre-existing failure rather than cause a new one — but both issues need fixing together, not separately.
+
+---
+
 ## Superseded Decisions
 
 *(Move entries here when a decision changes, with a note explaining why)*
