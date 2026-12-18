@@ -1,0 +1,24 @@
+seed: 42
+n_episodes: 3000
+
+env:
+  grid_size: 10
+  n_hazards: 5
+  max_steps: 200
+
+agent:
+  lr: 0.001
+  gamma: 0.99
+  epsilon_start: 1.0
+  epsilon_end: 0.05
+  epsilon_decay: 0.995
+  batch_size: 64
+  buffer_capacity: 10000
+  target_update_freq: 100
+
+logging:
+  eval_every: 500
+  save_best: true
+  tensorboard: true
+  log_dir: "logs/"
+  model_dir: "models/"
